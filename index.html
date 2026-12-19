@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mes histoires</title>
-<meta name="claude:search" content="Application d’écriture pour téléphone : une bibliothèque de cartes colorées, une par histoire. Chaque histoire a des onglets : contenu (dossiers avec image de couverture, documents texte, images), statistiques et fiches de personnages à mentionner entre crochets dans les textes. Se range comme un carnet d’auteur ou un gestionnaire de notes, installable sur l’écran d’accueil.">
+<meta name="claude:search" content="Application d’écriture pour téléphone : une bibliothèque de cartes colorées, une par histoire. Chaque histoire a des onglets : contenu (dossiers avec image de couverture, documents texte, images), statistiques et fiches de personnages à mentionner entre crochets dans les textes. Couleurs de fond et de dossiers personnalisables. Se range comme un carnet d’auteur ou un gestionnaire de notes, installable sur l’écran d’accueil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -68,6 +68,10 @@ button,input,textarea{font:inherit;color:inherit}
 .sg,.mn{display:flex;gap:8px;overflow-x:auto;padding:8px 18px}
 .sg:empty,.mn:empty{display:none}
 .sg{border-top:1px solid var(--ln)}
+.sw{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.sw button{width:46px;height:46px;border-radius:50%;border:2px solid var(--ln);cursor:pointer;padding:0}
+.sw label{width:46px;height:46px;border-radius:50%;border:2px dashed var(--mu);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;font-size:20px}
+.sw label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0;padding:0;border:0}
 .av{width:110px;height:110px;border-radius:50%;margin:12px auto 6px;position:relative;overflow:hidden;background:var(--ln);display:flex;align-items:center;justify-content:center;font-size:36px;cursor:pointer;flex:none}
 .fab{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));right:max(22px,calc(50% - 318px));width:62px;height:62px;border-radius:50%;border:0;background:linear-gradient(135deg,#d9733f,#b4532a);color:#fff;font-size:32px;box-shadow:0 10px 26px rgba(180,83,42,.45);cursor:pointer;line-height:1}
 .dh{display:flex;align-items:center;gap:6px;padding:10px 12px 0}
@@ -101,7 +105,7 @@ try{var raw=localStorage.getItem("histoires2");if(raw)S=JSON.parse(raw)}catch(e)
 var cur=null,open=null,imgTarget=null,db=null,IC={},coverFor=null,tab="content";
 var G=[["#e07a5f","#b4532a"],["#6a8caf","#3d5a80"],["#81b29a","#3d7a63"],["#b08ad6","#6d4aa5"],["#f2a65a","#d1622b"],["#d96c8b","#9c3a5e"]];
 var $=function(s){return document.querySelector(s)};
-function save(){try{localStorage.setItem("histoires2",JSON.stringify(S))}catch(e){}}
+function save(){var c=open||cur,r=c?root(c):null;if(r&&r.type==="story")r.t=Date.now();try{localStorage.setItem("histoires2",JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function words(t){t=t.trim();return t?t.split(/\s+/).length:0}
@@ -109,7 +113,7 @@ function get(id){return S.items.filter(function(i){return i.id===id})[0]}
 function kids(p){return S.items.filter(function(i){return i.parent===p})}
 function desc(id){var r=[id];kids(id).forEach(function(k){r=r.concat(desc(k.id))});return r}
 function root(id){var i=get(id);while(i&&i.parent)i=get(i.parent);return i}
-function grad(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%G.length;return"linear-gradient(135deg,"+G[h][0]+","+G[h][1]+")"}
+function grad(id){var o=get(id);if(o&&o.color)return"linear-gradient(135deg,"+shade(o.color,.18)+","+shade(o.color,-.22)+")";var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%G.length;return"linear-gradient(135deg,"+G[h][0]+","+G[h][1]+")"}
 function plural(n,a,b){return n+" "+(n>1?b:a)}
 
 /* images : stockées dans IndexedDB */
@@ -126,7 +130,7 @@ $("#file").onchange=function(){
   Promise.all(fs.map(compress)).then(function(ds){
     ds.forEach(function(d){
       if(!d)return;var id=uid();putImg(id,d);
-      if(cf){var co=get(cf);if(co){if(co.cover)delImg(co.cover);co.cover=id}return}
+      if(cf){var co=get(cf);if(co){if(co.cover)delImg(co.cover);co.cover=id;co.t=Date.now()}return}
       if(imgTarget){var dc=get(imgTarget);if(dc){dc.imgs=dc.imgs||[];dc.imgs.push(id)}}
       else S.items.push({id:uid(),type:"img",name:"Image",parent:cur,imgid:id,t:Date.now()});
     });
@@ -178,8 +182,8 @@ function addMenu(){
 }
 function menu(id){
   var it=get(id),b=[];
-  b.push({t:"✏️  Renommer",f:function(){askName("Renommer",it.name,function(n){it.name=n;save();render()});return false}});
-  if(it.type!=="doc")b.push({t:it.cover?"🖼️  Changer ou retirer l’image":"🖼️  Ajouter une image",f:function(){coverMenu(id);return false}});if(it.type==="doc"||it.type==="folder")b.push({t:"📂  Déplacer",f:function(){moveMenu(id);return false}});
+  b.push({t:"✏️  Renommer",f:function(){askName("Renommer",it.name,function(n){it.name=n;it.t=Date.now();save();render()});return false}});
+  if(it.type!=="doc")b.push({t:it.cover?"🖼️  Changer ou retirer l’image":"🖼️  Ajouter une image",f:function(){coverMenu(id);return false}});if(it.type==="story"||it.type==="folder")b.push({t:"🎨  Couleur",f:function(){colorMenu(id);return false}});if(it.type==="doc"||it.type==="folder")b.push({t:"📂  Déplacer",f:function(){moveMenu(id);return false}});
   b.push({t:"🗑️  Supprimer",c:"danger",f:function(){
     modal("Supprimer ?","<p>«&nbsp;"+esc(it.name)+"&nbsp;»"+(it.type==="folder"||it.type==="story"?" et tout son contenu":"")+" sera définitivement supprimé.</p>",[
       {t:"Supprimer",c:"danger",f:function(){
@@ -210,6 +214,30 @@ function backup(){
   ]);
 }
 
+/* couleurs */
+function mix(h,t,a){var n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,tr=t>>16,tg=t>>8&255,tb=t&255;var f=function(x,y){return Math.round(x+(y-x)*a)};return"#"+((1<<24)+(f(r,tr)<<16)+(f(g,tg)<<8)+f(b,tb)).toString(16).slice(1)}
+function shade(h,a){return a>=0?mix(h,16777215,a):mix(h,0,-a)}
+function lum(h){var n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255}
+function applyBg(){
+  var r=document.documentElement,v=["--bg","--card","--tx","--mu","--ln"];
+  if(!S.bg){v.forEach(function(k){r.style.removeProperty(k)});r.removeAttribute("data-theme");return}
+  var b=S.bg,L=lum(b)>.5;
+  var o=L?{"--bg":b,"--card":shade(b,.55),"--tx":"#2a2420","--mu":"#7d7468","--ln":shade(b,-.08)}:{"--bg":b,"--card":shade(b,.08),"--tx":"#f3ece3","--mu":"#a1968a","--ln":shade(b,.14)};
+  for(var k in o)r.style.setProperty(k,o[k]);
+  r.setAttribute("data-theme",L?"light":"dark");
+}
+function pickColor(title,P,val,cb,rl,rf){
+  modal(title,'<div class="sw">'+P.map(function(c){return'<button data-c="'+c+'" style="background:'+c+'"></button>'}).join("")+'<label>🎨<input type="color" id="cc" value="'+val+'"></label></div>',[{t:rl,f:rf},{t:"Fermer"}]);
+  document.querySelectorAll("#modal .sw button").forEach(function(b){b.onclick=function(){cb(b.getAttribute("data-c"));closeM()}});
+  $("#cc").onchange=function(e){cb(e.target.value);closeM()};
+}
+function bgMenu(){
+  pickColor("Couleur de fond",["#f6f1ea","#ffffff","#eef2f7","#f7eef1","#e9f3ee","#161311","#0d1117","#1a1530","#000000"],S.bg||"#f6f1ea",function(c){S.bg=c;save();render()},"Automatique (clair ou sombre)",function(){S.bg=null;save();render()});
+}
+function colorMenu(id){
+  var it=get(id);
+  pickColor("Couleur",["#e07a5f","#d1622b","#e9b44c","#81b29a","#3d7a63","#6a8caf","#3d5a80","#6d4aa5","#d96c8b","#9c3a5e","#4a4a4a"],it.color||"#b4532a",function(c){it.color=c;it.t=Date.now();save();render()},"Couleur automatique",function(){delete it.color;save();render()});
+}
 /* personnages, stats, couvertures */
 function chars(rt){return kids(rt.id).filter(function(i){return i.type==="char"})}
 function mentionCounts(rt){var cs=chars(rt),c={};cs.forEach(function(x){c[x.id]=0});desc(rt.id).forEach(function(id){var d=get(id);if(d.type!=="doc")return;(d.text.match(/\[[^\[\]\n]+\]/g)||[]).forEach(function(m){var n=m.slice(1,-1).trim().toLowerCase();cs.forEach(function(x){if(x.name.toLowerCase()===n)c[x.id]++})})});return c}
@@ -218,7 +246,7 @@ function coverMenu(id){
   if(!it.cover){closeM();pickCover(id);return}
   modal("Image",'<img data-i="'+it.cover+'">',[
     {t:"Choisir une autre image",f:function(){pickCover(id)}},
-    {t:"Retirer l’image",c:"danger",f:function(){delImg(it.cover);delete it.cover;save();render()}},
+    {t:"Retirer l’image",c:"danger",f:function(){delImg(it.cover);delete it.cover;it.t=Date.now();save();render()}},
     {t:"Annuler"}
   ]);fillImgs();
 }
@@ -254,7 +282,7 @@ function drawChar(d,a){
   $("#av").onclick=function(){coverMenu(d.id)};
 }
 /* affichage */
-function render(){draw();fillImgs()}
+function render(){applyBg();draw();fillImgs()}
 function draw(){
   var a=$("#app"),h="";
   if(open){
@@ -291,7 +319,7 @@ function draw(){
   }
   if(cur===null){
     var st=kids(null);
-    h='<div class="scroll"><div class="top"><small>Ma bibliothèque</small><h1>Mes histoires</h1></div>';
+    h='<div class="scroll"><div class="top" style="position:relative"><button class="ib" id="bgb" style="position:absolute;right:12px;top:22px;font-size:28px">🎨</button><small>Ma bibliothèque</small><h1>Mes histoires</h1></div>';
     if(!st.length)h+='<div class="empty"><div>📖</div>Aucune histoire pour l’instant.<br>Appuie sur ＋ pour écrire la première.</div>';
     else{
       h+='<div class="grid">';
@@ -304,7 +332,7 @@ function draw(){
     h+='<div style="text-align:center"><button class="ib" style="font-size:13px;text-decoration:underline" id="bkp">Sauvegarde</button></div></div><button class="fab" id="fab">＋</button>';
     a.innerHTML=h;
     $("#fab").onclick=function(){newItem("story","Titre de ton histoire")};
-    $("#bkp").onclick=backup;
+    $("#bkp").onclick=backup;$("#bgb").onclick=bgMenu;
   }else{
     var f=get(cur),rt=root(cur),tb=f.type==="story"?tab:"content";
     var fl=kids(cur).filter(function(i){return i.type==="folder"}).sort(function(x,y){return x.name.localeCompare(y.name)});
